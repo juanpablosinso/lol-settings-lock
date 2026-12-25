@@ -32,7 +32,7 @@ def test_task_has_lowest_priority_and_delay():
     windows.set_autostart(TASK_NAME, True)
     task_xml = query_task_xml()
     assert "<Priority>10</Priority>" in task_xml
-    assert "<Delay>PT90S</Delay>" in task_xml
+    assert "<Delay>PT1M30S</Delay>" in task_xml
 
 
 def test_disabled_task_counts_as_off():

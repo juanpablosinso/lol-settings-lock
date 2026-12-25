@@ -19,7 +19,7 @@ TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
     <LogonTrigger>
       <Enabled>true</Enabled>
       <UserId>{user}</UserId>
-      <Delay>PT90S</Delay>
+      <Delay>PT1M30S</Delay>
     </LogonTrigger>
   </Triggers>
   <Principals>
