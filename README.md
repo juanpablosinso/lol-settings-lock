@@ -18,12 +18,14 @@ the first start.
 
 ## Usage
 
-| Icon | Meaning |
+The icon is a golden L with a padlock, the padlock shows the state:
+
+| Padlock | Meaning |
 |---|---|
-| Green, closed padlock | Locked, LoL cannot change the settings |
-| Orange, open padlock | Unlocked, LoL can save changes |
-| Red, open padlock | Only one of the two files is locked |
-| Grey, open padlock | Files not found, check `config_dir` |
+| Green, closed | Locked, LoL cannot change the settings |
+| Orange, open | Unlocked, LoL can save changes |
+| Red, open | Only one of the two files is locked |
+| Grey, open | Files not found, check `config_dir` |
 
 - **Left-click** the icon: lock or unlock
 - **Right-click**: restore a backup, start with Windows, open the folder with
@@ -63,13 +65,15 @@ python -m venv .venv
 pip install -r requirements-dev.txt
 python lol_settings_lock.py
 pytest
-python -m PyInstaller --onefile --noconsole --name LolSettingsLock lol_settings_lock.py
+python icon.py
+python -m PyInstaller --onefile --noconsole --icon icon.ico --name LolSettingsLock lol_settings_lock.py
 ```
 
 - `settings_files.py`: lock, backup, restore
 - `windows_integration.py`: autostart, process priority, single instance
-- `lol_settings_lock.py`: tray icon and menu
+- `icon.py`: draws the tray and EXE icon
+- `lol_settings_lock.py`: tray app and menu
 
 GitHub Actions tests and builds the EXE on every push to `main`. A tag like
-`v1.1.0`, pushed or created with a release on the GitHub website, also adds the
+`v1.2.0`, pushed or created with a release on the GitHub website, also adds the
 EXE to that release.

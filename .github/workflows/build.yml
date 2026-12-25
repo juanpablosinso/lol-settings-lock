@@ -32,7 +32,8 @@ jobs:
           Start-Sleep 1
           Get-Content $result
           if ((Get-Content $result -Raw).Trim() -ne "ok") { exit 1 }
-      - run: python -m PyInstaller --onefile --noconsole --name LolSettingsLock lol_settings_lock.py
+      - run: python icon.py
+      - run: python -m PyInstaller --onefile --noconsole --icon icon.ico --name LolSettingsLock lol_settings_lock.py
       - run: python tests/smoke_exe.py dist/LolSettingsLock.exe
       - uses: actions/upload-artifact@v7
         with:

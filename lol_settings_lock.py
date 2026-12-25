@@ -10,10 +10,10 @@ import time
 from pathlib import Path
 
 import pystray
-from PIL import Image, ImageDraw
 
 import settings_files
 import windows_integration as windows
+from icon import draw_icon
 
 APP_NAME = "LoL Settings Lock"
 APP_DIR = Path(os.environ["APPDATA"]) / "LolSettingsLock"
@@ -22,13 +22,6 @@ DEFAULT_CONFIG = {"config_dir": "C:/Riot Games/League of Legends/Config"}
 STATE_POLL_SECONDS = 2
 MAX_NOTIFICATION_LENGTH = 255  # Windows limit
 
-ICON_COLORS = {
-    settings_files.LOCKED: "#2ECC71",
-    settings_files.UNLOCKED: "#F39C12",
-    settings_files.PARTIAL: "#E74C3C",
-    settings_files.MISSING: "#7F8C8D",
-}
-
 
 def load_config():
     if not CONFIG_FILE.exists():
@@ -36,21 +29,6 @@ def load_config():
         CONFIG_FILE.write_text(json.dumps(DEFAULT_CONFIG, indent=2), encoding="utf-8")
     # utf-8-sig: some editors save the file with a byte order mark
     return DEFAULT_CONFIG | json.loads(CONFIG_FILE.read_text(encoding="utf-8-sig"))
-
-
-def draw_icon(state):
-    """Padlock: closed when locked, open shackle otherwise."""
-    image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    color = ICON_COLORS[state]
-    left = 16 if state == settings_files.LOCKED else 30
-    draw.arc((left, 4, left + 32, 44), 180, 360, fill=color, width=7)
-    draw.rectangle((left, 23, left + 6, 32), fill=color)
-    if state == settings_files.LOCKED:
-        draw.rectangle((left + 26, 23, left + 32, 32), fill=color)
-    draw.rounded_rectangle((8, 30, 56, 62), radius=6, fill=color)
-    draw.ellipse((27, 40, 37, 50), fill="#1E1E1E")
-    return image
 
 
 class TrayApp:
