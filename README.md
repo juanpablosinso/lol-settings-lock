@@ -1,0 +1,69 @@
+# LoL Settings Lock
+
+A small Windows tray tool against the League of Legends bug that resets your
+settings. It toggles the read-only attribute of the two files that hold them:
+
+- `C:\Riot Games\League of Legends\Config\game.cfg`
+- `C:\Riot Games\League of Legends\Config\PersistedSettings.json`
+
+It only changes these files. It does not touch the game process or its memory.
+
+## Installation
+
+Download `LolSettingsLock.exe` from the latest release, put it in a permanent
+folder and start it. The EXE is not signed, so Windows SmartScreen may warn on
+the first start.
+
+## Usage
+
+| Icon | Meaning |
+|---|---|
+| Green, closed padlock | Locked, LoL cannot change the settings |
+| Orange, open padlock | Unlocked, LoL can save changes |
+| Red, open padlock | Only one of the two files is locked |
+| Grey, open padlock | Files not found, check `config_dir` |
+
+- **Left-click** the icon or press **Ctrl+Alt+L**: lock or unlock
+- **Right-click**: restore a backup, start with Windows, open the folder with
+  config and backups, quit
+
+To change settings for good: unlock, change them in LoL, finish the match, lock.
+
+Windows can hide notifications during a full-screen game. The icon always
+shows the real state.
+
+## Backups
+
+Locking saves both files if they have changed since the last backup. The last
+10 versions are kept, so a good one is still there if LoL reset the settings
+before you locked them. Restoring first backs up the current files and keeps
+the lock state. Close LoL before restoring, otherwise it may overwrite the files.
+
+## Configuration
+
+`%APPDATA%\LolSettingsLock\config.json`, read at startup:
+
+| Key | Default | Note |
+|---|---|---|
+| `config_dir` | `C:/Riot Games/League of Legends/Config` | Use `/` or `\\` |
+| `hotkey` | `ctrl+alt+l` | `ctrl`, `alt`, `shift`, `win` plus a letter, digit or F1 to F24. Empty turns it off |
+
+If you move the EXE, turn "Start with Windows" on again.
+
+## Development
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements-dev.txt
+python lol_settings_lock.py
+pytest
+python -m PyInstaller --onefile --noconsole --name LolSettingsLock lol_settings_lock.py
+```
+
+- `settings_files.py`: lock, backup, restore
+- `windows_integration.py`: hotkey, autostart, single instance
+- `lol_settings_lock.py`: tray icon and menu
+
+GitHub Actions tests and builds the EXE on every push to `main`. A tag like
+`v1.0.0` also creates a release with the EXE.
