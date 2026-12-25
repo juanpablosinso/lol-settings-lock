@@ -1,6 +1,6 @@
 """LoL Settings Lock: tray toggle that write-protects the LoL settings files.
 
-Left-click the tray icon or press the hotkey to lock or unlock. See README.md.
+Left-click the tray icon to lock or unlock. See README.md.
 """
 
 import json
@@ -18,10 +18,7 @@ import windows_integration as windows
 APP_NAME = "LoL Settings Lock"
 APP_DIR = Path(os.environ["APPDATA"]) / "LolSettingsLock"
 CONFIG_FILE = APP_DIR / "config.json"
-DEFAULT_CONFIG = {
-    "config_dir": "C:/Riot Games/League of Legends/Config",
-    "hotkey": "ctrl+alt+l",
-}
+DEFAULT_CONFIG = {"config_dir": "C:/Riot Games/League of Legends/Config"}
 STATE_POLL_SECONDS = 2
 MAX_NOTIFICATION_LENGTH = 255  # Windows limit
 
@@ -59,9 +56,9 @@ def draw_icon(state):
 class TrayApp:
     def __init__(self, config):
         self.files = settings_files.SettingsFiles(config["config_dir"], APP_DIR / "backups")
-        self.hotkey = config["hotkey"]
-        self.action_lock = threading.Lock()  # tray, hotkey and polling use different threads
+        self.action_lock = threading.Lock()  # tray, startup and polling use different threads
         self.shown_state = self.files.state()
+        self.autostart_enabled = windows.is_autostart_enabled(APP_NAME)
         self.icon = pystray.Icon(
             "lol_settings_lock",
             draw_icon(self.shown_state),
@@ -75,16 +72,16 @@ class TrayApp:
     def _on_ready(self, icon):
         icon.visible = True
         threading.Thread(target=self._poll_state, daemon=True).start()
-        if self.hotkey:
-            threading.Thread(target=self._listen_for_hotkey, daemon=True).start()
+        self._perform(self._migrate_legacy_autostart)
         if self.shown_state == settings_files.MISSING:
             self._notify(f"Settings files not found in {self.files.config_dir}")
         elif not self.files.list_backups():
             self.create_first_backup()
+        windows.use_normal_priority()
 
     # --- actions -----------------------------------------------------------
 
-    # Each action returns the message to show and runs while action_lock is held.
+    # Each action returns the message to show, if any, and runs while action_lock is held.
 
     def toggle(self):
         def action():
@@ -105,9 +102,9 @@ class TrayApp:
 
     def toggle_autostart(self):
         def action():
-            enable = not windows.is_autostart_enabled(APP_NAME)
-            windows.set_autostart(APP_NAME, enable)
-            return f"Start with Windows is {'on' if enable else 'off'}."
+            windows.set_autostart(APP_NAME, not self.autostart_enabled)
+            self.autostart_enabled = not self.autostart_enabled
+            return f"Start with Windows is {'on' if self.autostart_enabled else 'off'}."
 
         self._perform(action)
 
@@ -118,6 +115,12 @@ class TrayApp:
 
         self._perform(action)
 
+    def _migrate_legacy_autostart(self):
+        if not windows.migrate_legacy_autostart(APP_NAME):
+            return None
+        self.autostart_enabled = True
+        return "Start with Windows now uses the Task Scheduler."
+
     def _perform(self, action):
         with self.action_lock:
             try:
@@ -125,7 +128,8 @@ class TrayApp:
             except OSError as error:
                 message = f"Failed: {error}"
         self._refresh()
-        self._notify(message)
+        if message:
+            self._notify(message)
 
     # --- background threads ------------------------------------------------
 
@@ -137,12 +141,6 @@ class TrayApp:
                 changed = self.files.state() != self.shown_state
             if changed:
                 self._refresh()
-
-    def _listen_for_hotkey(self):
-        try:
-            windows.listen_for_hotkey(self.hotkey, self.toggle)
-        except (OSError, ValueError) as error:
-            self._notify(str(error))
 
     # --- display -----------------------------------------------------------
 
@@ -181,7 +179,7 @@ class TrayApp:
             pystray.MenuItem(
                 "Start with Windows",
                 lambda: self.toggle_autostart(),
-                checked=lambda item: windows.is_autostart_enabled(APP_NAME),
+                checked=lambda item: self.autostart_enabled,
             ),
             pystray.MenuItem("Open config and backups", lambda: os.startfile(APP_DIR)),
             pystray.Menu.SEPARATOR,

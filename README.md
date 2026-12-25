@@ -25,11 +25,15 @@ the first start.
 | Red, open padlock | Only one of the two files is locked |
 | Grey, open padlock | Files not found, check `config_dir` |
 
-- **Left-click** the icon or press **Ctrl+Alt+L**: lock or unlock
+- **Left-click** the icon: lock or unlock
 - **Right-click**: restore a backup, start with Windows, open the folder with
   config and backups, quit
 
 To change settings for good: unlock, change them in LoL, finish the match, lock.
+
+"Start with Windows" creates a task in the Windows Task Scheduler. It starts the
+tool 90 seconds after you sign in and with the lowest priority, so it does not
+slow down other programs. Once running, the tool uses normal priority.
 
 Windows can hide notifications during a full-screen game. The icon always
 shows the real state.
@@ -48,7 +52,6 @@ the lock state. Close LoL before restoring, otherwise it may overwrite the files
 | Key | Default | Note |
 |---|---|---|
 | `config_dir` | `C:/Riot Games/League of Legends/Config` | Use `/` or `\\` |
-| `hotkey` | `ctrl+alt+l` | `ctrl`, `alt`, `shift`, `win` plus a letter, digit or F1 to F24. Empty turns it off |
 
 If you move the EXE, turn "Start with Windows" on again.
 
@@ -64,9 +67,9 @@ python -m PyInstaller --onefile --noconsole --name LolSettingsLock lol_settings_
 ```
 
 - `settings_files.py`: lock, backup, restore
-- `windows_integration.py`: hotkey, autostart, single instance
+- `windows_integration.py`: autostart, process priority, single instance
 - `lol_settings_lock.py`: tray icon and menu
 
 GitHub Actions tests and builds the EXE on every push to `main`. A tag like
-`v1.0.0`, pushed or created with a release on the GitHub website, also adds the
+`v1.1.0`, pushed or created with a release on the GitHub website, also adds the
 EXE to that release.

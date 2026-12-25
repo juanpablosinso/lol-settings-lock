@@ -22,6 +22,16 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+      - name: Autostart works without administrator rights
+        shell: pwsh
+        run: |
+          $python = (Get-Command python).Source
+          $result = "$env:RUNNER_TEMP\restricted.txt"
+          runas /trustlevel:0x20000 "$python $PWD\tests\check_without_admin.py $result"
+          for ($i = 0; $i -lt 30 -and -not (Test-Path $result); $i++) { Start-Sleep 1 }
+          Start-Sleep 1
+          Get-Content $result
+          if ((Get-Content $result -Raw).Trim() -ne "ok") { exit 1 }
       - run: python -m PyInstaller --onefile --noconsole --name LolSettingsLock lol_settings_lock.py
       - run: python tests/smoke_exe.py dist/LolSettingsLock.exe
       - uses: actions/upload-artifact@v7

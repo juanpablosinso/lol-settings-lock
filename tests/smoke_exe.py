@@ -1,7 +1,8 @@
 """End-to-end check of the built EXE on Windows: python tests/smoke_exe.py <exe>
 
-Starts the EXE with throwaway settings files, then locks and unlocks them with
-a real left-click message to the tray window and with the real hotkey.
+Starts the EXE with throwaway settings files and lowest priority, then locks and
+unlocks them with a real left-click message to the tray window. Afterwards the
+autostart task starts the EXE. Meant for CI, it uses the real user profile there.
 """
 
 import ctypes
@@ -17,13 +18,17 @@ from pathlib import Path
 from pystray._util import win32
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import windows_integration as windows
 from settings_files import LOCKED, SETTINGS_FILE_NAMES, UNLOCKED, SettingsFiles
 
 WM_LBUTTONUP = 0x0202
-KEYEVENTF_KEYUP = 0x0002
-HOTKEY_KEYS = (0x11, 0x12, 0x4C)  # ctrl, alt, L
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+TASK_NAME = "LoL Settings Lock Smoke Test"
 
 user32 = ctypes.WinDLL("user32")
+kernel32 = ctypes.WinDLL("kernel32")
+kernel32.OpenProcess.restype = wintypes.HANDLE
+kernel32.GetPriorityClass.argtypes = (wintypes.HANDLE,)
 
 
 def wait_for(description, condition, seconds=30):
@@ -57,11 +62,28 @@ def click_tray_icon():
         user32.PostMessageW(wintypes.HWND(handle), win32.WM_NOTIFY, 0, WM_LBUTTONUP)
 
 
-def press_hotkey():
-    for key in HOTKEY_KEYS:
-        user32.keybd_event(key, 0, 0, 0)
-    for key in reversed(HOTKEY_KEYS):
-        user32.keybd_event(key, 0, KEYEVENTF_KEYUP, 0)
+def tray_process_priority():
+    process_id = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(wintypes.HWND(find_tray_windows()[0]), ctypes.byref(process_id))
+    process = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, process_id)
+    return kernel32.GetPriorityClass(process)
+
+
+def check_autostart_task(exe):
+    # Pretend to be the EXE, so the real code creates the task for it.
+    sys.frozen, sys.executable = True, exe
+    windows.set_autostart(TASK_NAME, True)
+    try:
+        assert windows.is_autostart_enabled(TASK_NAME)
+        subprocess.run(["schtasks", "/Run", "/TN", TASK_NAME], check=True)
+        wait_for("task starts the EXE", find_tray_windows)
+        wait_for(
+            "started by the task: back to normal priority",
+            lambda: tray_process_priority() == subprocess.NORMAL_PRIORITY_CLASS,
+        )
+    finally:
+        subprocess.run(["taskkill", "/F", "/IM", Path(exe).name], check=False)
+        windows.set_autostart(TASK_NAME, False)
 
 
 def main(exe):
@@ -75,18 +97,21 @@ def main(exe):
     (app_dir / "config.json").write_text(json.dumps({"config_dir": str(config_dir)}))
     files = SettingsFiles(config_dir, app_dir / "backups")
 
-    process = subprocess.Popen([exe], env=os.environ | {"APPDATA": str(root)})
+    process = subprocess.Popen(
+        [exe],
+        env=os.environ | {"APPDATA": str(root)},
+        creationflags=subprocess.IDLE_PRIORITY_CLASS,
+    )
     try:
         wait_for("first backup created", lambda: len(files.list_backups()) == 1)
-        time.sleep(2)  # hotkey thread
+        wait_for(
+            "back to normal priority",
+            lambda: tray_process_priority() == subprocess.NORMAL_PRIORITY_CLASS,
+        )
         click_tray_icon()
         wait_for("click locks", lambda: files.state() == LOCKED)
         click_tray_icon()
         wait_for("click unlocks", lambda: files.state() == UNLOCKED)
-        press_hotkey()
-        wait_for("hotkey locks", lambda: files.state() == LOCKED)
-        press_hotkey()
-        wait_for("hotkey unlocks", lambda: files.state() == UNLOCKED)
         second = subprocess.run([exe], env=os.environ | {"APPDATA": str(root)}, timeout=30)
         assert second.returncode == 0
         assert process.poll() is None
@@ -95,6 +120,9 @@ def main(exe):
         # /T: the onefile EXE runs the app in a child process
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], check=False)
 
+    wait_for("first run ended", lambda: not find_tray_windows())
+    check_autostart_task(exe)
+
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(str(Path(sys.argv[1]).resolve()))
