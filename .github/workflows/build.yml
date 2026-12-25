@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # creates the release for a version tag
+  contents: write # adds the EXE to the release of a version tag
 
 jobs:
   build:
@@ -32,4 +32,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/LolSettingsLock.exe --generate-notes
+        # The release already exists if it was created on the GitHub website.
+        run: |
+          gh release upload "$GITHUB_REF_NAME" dist/LolSettingsLock.exe --clobber ||
+            gh release create "$GITHUB_REF_NAME" dist/LolSettingsLock.exe --generate-notes

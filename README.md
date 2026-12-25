@@ -10,8 +10,10 @@ It only changes these files. It does not touch the game process or its memory.
 
 ## Installation
 
-Download `LolSettingsLock.exe` from the latest release, put it in a permanent
-folder and start it. The EXE is not signed, so Windows SmartScreen may warn on
+Download `LolSettingsLock.exe` from the latest release. Without a release, open
+the latest successful run under Actions and download the artifact
+`LolSettingsLock` (a ZIP with the EXE). Put the EXE in a permanent folder and
+start it. The EXE is not signed, so Windows SmartScreen may warn on
 the first start.
 
 ## Usage
@@ -66,4 +68,5 @@ python -m PyInstaller --onefile --noconsole --name LolSettingsLock lol_settings_
 - `lol_settings_lock.py`: tray icon and menu
 
 GitHub Actions tests and builds the EXE on every push to `main`. A tag like
-`v1.0.0` also creates a release with the EXE.
+`v1.0.0`, pushed or created with a release on the GitHub website, also adds the
+EXE to that release.
